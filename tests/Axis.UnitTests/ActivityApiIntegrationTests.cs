@@ -17,6 +17,57 @@ namespace Axis.UnitTests;
 public sealed class ActivityApiIntegrationTests
 {
     [Fact]
+    public async Task Routines_upgrade_legacy_backup_and_award_once_per_day_across_restore()
+    {
+        await using var factory = new AxisApiFactory(seedData: false);
+        using var client = factory.CreateClient();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AxisDbContext>();
+        var goal = new Domain.Goal { Title = "Care", LifeArea = new Domain.LifeArea { Name = "Health" },
+            ProgressType = Domain.ProgressType.CountBased, CurrentValue = 1, TargetValue = 6 };
+        db.Goals.Add(goal);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        async Task RoundTrip()
+        {
+            using var form = new MultipartFormDataContent();
+            var file = new ByteArrayContent(await client.GetByteArrayAsync("/api/backup/export"));
+            file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/zip");
+            form.Add(file, "file", "axis.zip");
+            await AssertStatusAsync(await client.PostAsync("/api/backup/import", form), HttpStatusCode.OK);
+        }
+
+        // Simulate the schema before routines in the factory's disposable SQLite database.
+        await db.Database.ExecuteSqlRawAsync("DROP TABLE RoutineDays; DROP TABLE Routines;");
+        await RoundTrip();
+        var response = await client.PostAsJsonAsync("/api/routines", new
+        {
+            title = "Skin care", steps = new[] { "Wash", "Moisturize" }, goalId = goal.Id, points = 3
+        });
+        response.EnsureSuccessStatusCode();
+        var routine = await response.Content.ReadFromJsonAsync<Domain.Routine>();
+        var path = $"/api/routines/{routine!.Id}/check";
+        async Task Check(string day, params int[] checkedSteps)
+        {
+            var revision = (await db.Routines.AsNoTracking().SingleAsync()).Revision;
+            (await client.PutAsJsonAsync(path, new { day, revision, checkedSteps })).EnsureSuccessStatusCode();
+        }
+        async Task<decimal> Value() => (await db.Goals.AsNoTracking().SingleAsync(g => g.Id == goal.Id)).CurrentValue;
+        const string today = "2026-12-16";
+        await Check(today, 0);
+        Assert.Equal(1, await Value());
+        await Check(today, 0, 1);
+        await RoundTrip();
+        await Check(today, 0, 1);
+        Assert.Equal(4, await Value());
+        await Check("2026-12-17", 0, 1);
+        Assert.Equal(6, await Value());
+        var history = await client.GetFromJsonAsync<JsonElement>("/api/routines?day=" + today);
+        Assert.Equal(2, history.GetProperty("days").GetArrayLength());
+    }
+
+    [Fact]
     public async Task Health_reports_the_running_version_and_ready_database()
     {
         await using var factory = new AxisApiFactory(seedData: false);

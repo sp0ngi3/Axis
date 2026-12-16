@@ -14,7 +14,7 @@ import type {
 } from './types';
 
 export type Page = 'today' | 'log' | 'focus' | 'jobs' | 'dashboard' | 'calendar'
-  | 'countdowns' | 'physique' | 'journal' | 'history' | 'lessons' | 'money'
+  | 'countdowns' | 'physique' | 'journal' | 'history' | 'routines' | 'lessons' | 'money'
   | 'goals' | 'roadmaps' | 'areas' | 'templates' | 'metrics' | 'wiki' | 'reviews' | 'backup';
 
 export type CalendarView = 'day' | 'week' | 'month';
@@ -30,6 +30,7 @@ export const pages: Array<{ id: Page; label: string; kicker: string; icon: strin
   { id: 'physique', label: 'Physique', kicker: 'Body lab', icon: '^^' },
   { id: 'journal', label: 'Journal', kicker: 'Mind + diary', icon: '|>' },
   { id: 'history', label: 'History', kicker: 'Recall', icon: '<<' },
+  { id: 'routines', label: 'Routines', kicker: 'Daily practice', icon: '✓' },
   { id: 'lessons', label: 'Life Lessons', kicker: 'Wisdom', icon: '**' },
   { id: 'money', label: 'Money', kicker: 'Capital', icon: '$$' },
   { id: 'goals', label: 'Goals', kicker: 'Outcomes', icon: '<>' },
@@ -52,7 +53,7 @@ export const pageGroups: Array<{ label: string; description: string; pageIds: Pa
   {
     label: 'Operate',
     description: 'Act, capture and plan',
-    pageIds: ['today', 'log', 'focus', 'calendar', 'countdowns']
+    pageIds: ['today', 'log', 'focus', 'routines', 'calendar', 'countdowns']
   },
   {
     label: 'Understand',

@@ -70,6 +70,12 @@ ls -lht /srv/axis/backups/axis-daily-*.zip
 
 ## Safe updates
 
+For an existing installation on main, run `cd /opt/axis && sh tools/update-hosted.sh`.
+The script requires Python 3 with sqlite3. It reads the ZIP manifest and checks SQLite integrity
+on a temporary copy before pulling and rebuilding. A failed check stops the update.
+For the first update from a checkout without this script, fetch it first with
+`git fetch origin main && script=$(git show FETCH_HEAD:tools/update-hosted.sh) && sh -c "$script"`.
+
 Before every update, export the currently running database to a temporary file outside the three-file daily rotation. Rename it only after the HTTP export succeeds, then pull and rebuild:
 
 ```sh

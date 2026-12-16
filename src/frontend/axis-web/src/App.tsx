@@ -60,6 +60,8 @@ import {
   type WorkoutSet
 } from './lib/workouts';
 export { parseWorkoutExercises } from './lib/workouts';
+import { localDateKey } from './lib/format';
+import { RoutinesPage } from './pages/RoutinesPage';
 import { LifeLessonsPage } from './pages/LifeLessonsPage';
 import { FocusNotesPage } from './pages/FocusNotesPage';
 import { MoneyPage } from './pages/MoneyPage';
@@ -592,6 +594,7 @@ export default function App() {
           />
         )}
         {page === 'history' && <HistoryPage />}
+        {page === 'routines' && <RoutinesPage goals={goals} refreshGoals={load} />}
         {page === 'lessons' && <LifeLessonsPage lessons={lifeLessons} busy={isBusy} onSave={(body, id) => runAction(() => id ? api.put(`/api/life-lessons/${id}`, body) : api.post('/api/life-lessons', body), id ? 'Life lesson updated.' : 'Life lesson saved.')} onDelete={(id) => runAction(() => api.delete(`/api/life-lessons/${id}`), 'Life lesson deleted.')} />}
         {page === 'money' && <MoneyPage savings={savingsEntries} wishlist={wishlistItems} busy={isBusy} onSaveSavings={(body, id) => runAction(() => id ? api.put(`/api/money/savings/${id}`, body) : api.post('/api/money/savings', body), id ? 'Savings entry updated.' : 'Savings balance recorded.')} onDeleteSavings={(id) => runAction(() => api.delete(`/api/money/savings/${id}`), 'Savings entry deleted.')} onSaveWish={(body, id) => runAction(() => id ? api.put(`/api/money/wishlist/${id}`, body) : api.post('/api/money/wishlist', body), id ? 'Wishlist item updated.' : 'Wishlist item added.')} onDeleteWish={(id) => runAction(() => api.delete(`/api/money/wishlist/${id}`), 'Wishlist item deleted.')} />}
         {page === 'goals' && (
@@ -5151,13 +5154,6 @@ export function liveCountdownTiming(targetAt: string, now = new Date()) {
     pastEquivalentDate,
     isPast: new Date(targetAt).getTime() < now.getTime()
   };
-}
-
-function localDateKey(value: string) {
-  const date = new Date(value);
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 function toLocalInput(date: Date) {

@@ -250,6 +250,11 @@ function installFetchMock() {
     }
 
     switch (url.pathname) {
+      case '/api/routines':
+        return jsonResponse({
+          routines: [{ id: 'care', title: 'Skin care', archived: false, steps: Array.from({ length: 10 }, (_, i) => 'Step ' + i) }],
+          days: [{ routineId: 'care', day: url.searchParams.get('day'), checkedSteps: [0], completed: false }]
+        });
       case '/api/health':
         return jsonResponse({ status: 'healthy', app: 'Axis', version: '0.4.2', runtime: 'Test', database: 'ready', time: '2026-10-20T08:00:00Z' });
       case '/api/life-areas':
@@ -546,6 +551,15 @@ describe('Axis app integration workflows', () => {
     expect(screen.getByText('Yesterday')).toBeInTheDocument();
     expect(screen.getByText('2 days ago')).toBeInTheDocument();
     expect(document.querySelector('.execution-activity-list')).not.toHaveTextContent('Steps');
+  });
+
+  it('shows daily routine progress and sends the selected steps', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Today' });
+    await openPage(/routines/i);
+    expect(await screen.findByText('10%')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Step 1'));
+    await waitFor(() => expect(calls.find(c => c.path === '/api/routines/care/check')?.body).toContain('"checkedSteps":[0,1]'));
   });
 
   it('creates searchable life lessons and money records while hiding repeatables from calendar', async () => {

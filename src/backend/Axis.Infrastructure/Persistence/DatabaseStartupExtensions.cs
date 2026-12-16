@@ -187,6 +187,17 @@ public static class DatabaseStartupExtensions
             """, cancellationToken);
 
         await dbContext.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS "Routines" (
+                "Id" TEXT PRIMARY KEY NOT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL,
+                "Title" TEXT NOT NULL, "Description" TEXT NOT NULL, "Steps" TEXT NOT NULL,
+                "GoalId" TEXT, "MilestoneId" TEXT, "Points" TEXT NOT NULL, "Archived" INTEGER NOT NULL, "Revision" TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS "RoutineDays" (
+                "Id" TEXT PRIMARY KEY NOT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL,
+                "RoutineId" TEXT NOT NULL, "Day" TEXT NOT NULL, "CheckedSteps" TEXT NOT NULL,
+                "Completed" INTEGER NOT NULL, "Title" TEXT NOT NULL, "GoalId" TEXT, "Awarded" TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_RoutineDays_RoutineId_Day" ON "RoutineDays" ("RoutineId", "Day");
             CREATE TABLE IF NOT EXISTS "LifeLessons" (
                 "Id" TEXT NOT NULL CONSTRAINT "PK_LifeLessons" PRIMARY KEY,
                 "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL,

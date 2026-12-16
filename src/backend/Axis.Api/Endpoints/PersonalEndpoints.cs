@@ -9,6 +9,7 @@ public static class PersonalEndpoints
 {
     public static void MapPersonalEndpoints(this WebApplication app)
     {
+        app.MapRoutines();
         MapLifeLessons(app);
         MapFocusNotes(app);
         MapMoney(app);

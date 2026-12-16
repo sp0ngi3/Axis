@@ -27,6 +27,8 @@ public sealed class AxisDbContext(DbContextOptions<AxisDbContext> options) : DbC
 
     public DbSet<DiaryEntry> DiaryEntries => Set<DiaryEntry>();
 
+    public DbSet<Routine> Routines => Set<Routine>();
+    public DbSet<RoutineDay> RoutineDays => Set<RoutineDay>();
     public DbSet<LifeLesson> LifeLessons => Set<LifeLesson>();
 
     public DbSet<FocusNote> FocusNotes => Set<FocusNote>();
@@ -77,6 +79,7 @@ public sealed class AxisDbContext(DbContextOptions<AxisDbContext> options) : DbC
         ConfigurePhysiqueEntries(modelBuilder);
         ConfigureMoodEntries(modelBuilder);
         ConfigureDiaryEntries(modelBuilder);
+        modelBuilder.Entity<RoutineDay>().HasIndex(row => new { row.RoutineId, row.Day }).IsUnique();
         ConfigureLifeLessons(modelBuilder);
         ConfigureFocusNotes(modelBuilder);
         ConfigureJobApplications(modelBuilder);

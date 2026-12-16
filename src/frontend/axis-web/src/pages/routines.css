@@ -1,0 +1,59 @@
+.routines, .routine-panel, .routine-grid {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.routine-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  align-items: start;
+}
+.routine-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  border-radius: 22px;
+  padding: clamp(14px, 2vw, 24px);
+  gap: 10px;
+}
+.routines header, .routine-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.routine-actions { justify-content: flex-start; }
+.routine-panel header > div:first-child { flex: 1 1 140px; }
+.routine-panel :is(p,h3) { margin: 0; white-space: pre-wrap; }
+.routine-panel small { color: var(--muted); }
+.routine-panel label { min-width: 0; }
+.routine-panel :is(select,textarea,input:not([type=checkbox])) { width: 100%; min-width: 0; }
+.routine-ring, .routine-ring span {
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+}
+.routine-ring span { background: var(--bg-alt); width: 60px; height: 60px; }
+.routines .routine-step, .routine-done {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: var(--accent-soft);
+  padding: 12px;
+  min-height: 48px;
+  border-radius: 14px;
+  cursor: pointer;
+  color: var(--text);
+}
+.routine-step input[type=checkbox] { width: 21px; height: 21px; flex: none; accent-color: var(--success); margin: 0; }
+.routine-step input:checked + span { text-decoration: line-through; color: var(--muted); }
+.routine-done { background: var(--success-bg); cursor: default; }
+.routine-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.routine-week > div { display: grid; justify-items: center; align-content: end; gap: 6px; }
+.routine-week i { width: min(75%, 52px); background: var(--vapor-gradient); border-radius: 9px; }
+.routine-week small { font-size: clamp(10px, 2.5vw, 13px); }
+.routine-panel summary { cursor: pointer; padding: 10px 0; border-top: 1px solid var(--line); }
+.routines button { min-height: 44px; }

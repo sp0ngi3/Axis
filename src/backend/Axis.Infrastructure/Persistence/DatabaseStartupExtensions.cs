@@ -187,6 +187,9 @@ public static class DatabaseStartupExtensions
             """, cancellationToken);
 
         await dbContext.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS "RetiredSeries" (
+                "LifeAreaId" TEXT NOT NULL, "Title" TEXT NOT NULL, PRIMARY KEY ("LifeAreaId", "Title")
+            );
             CREATE TABLE IF NOT EXISTS "Routines" (
                 "Id" TEXT PRIMARY KEY NOT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL,
                 "Title" TEXT NOT NULL, "Description" TEXT NOT NULL, "Steps" TEXT NOT NULL,
@@ -1007,6 +1010,9 @@ public static class DatabaseStartupExtensions
 
     private static async Task EnsureRecurrenceAsync(AxisDbContext dbContext, ActivityTemplate template, RecurrenceFrequency frequency, int interval, string daysOfWeek, DateOnly startDate, CancellationToken cancellationToken)
     {
+        if (await dbContext.RetiredSeries.AnyAsync(s => s.LifeAreaId == template.LifeAreaId && s.Title == template.Title, cancellationToken))
+            return;
+
         var exists = await dbContext.RecurrenceRules.AnyAsync(item => item.TemplateId == template.Id && item.Frequency == frequency && item.DaysOfWeek == daysOfWeek, cancellationToken);
         if (exists)
         {
@@ -1090,6 +1096,7 @@ public static class DatabaseStartupExtensions
         var rules = await dbContext.RecurrenceRules
             .Include(rule => rule.Template)
             .Where(rule => rule.Template != null && rule.Template.IsActive)
+            .Where(rule => dbContext.AvailableTemplates.Any(t => t.Id == rule.TemplateId))
             .ToListAsync(cancellationToken);
 
         foreach (var rule in rules)
@@ -1349,6 +1356,7 @@ public static class DatabaseStartupExtensions
         var duplicates = candidates
             .GroupBy(activity => new
             {
+                activity.LifeAreaId,
                 Title = activity.Title.Trim().ToLowerInvariant(),
                 Day = DateOnly.FromDateTime(GetActivitySortDate(activity).LocalDateTime)
             })

@@ -4804,6 +4804,11 @@ button,
 .execution-activity-copy strong { overflow-wrap: anywhere; font-size: 13px; }
 .execution-activity-copy small { overflow-wrap: anywhere; color: var(--muted); font-size: 10px; }
 .execution-activity .status-badge { min-width: 62px; padding: 4px 6px; font-size: 9px; }
+.retire-series { display: grid; gap: 16px; padding: clamp(16px, 4vw, 32px); overflow-wrap: anywhere; line-height: 1.5; }
+.retire-series :is(p,h3) { margin: 0; }
+.retire-series .retire-check { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.retire-check input[type=checkbox] { width: 22px; height: 22px; flex: none; }
+.retire-series button { min-height: 44px; }
 .execution-activity-actions { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 7px; }
 .execution-activity-actions button { min-height: 30px; padding: 5px 9px; font-size: 10px; }
 

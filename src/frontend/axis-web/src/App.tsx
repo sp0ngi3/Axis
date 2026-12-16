@@ -464,6 +464,7 @@ export default function App() {
             onCustomLog={(draft) => runAction(() => quickLogCustom(draft), `${draft.title} logged.`)}
             onDeleteLog={(activity) => runAction(() => deleteQuickLog(activity), `${activity.title} log deleted.`)}
             onComplete={(id) => runAction(() => api.post(`/api/activities/${id}/complete`), 'Activity completed.')}
+            onRetire={(id, body) => runAction(() => api.post(`/api/activities/${id}/retire`, body), 'Series permanently removed. History and points preserved.')}
             onSkip={(id) => runAction(() => api.post(`/api/activities/${id}/skip`), 'Activity skipped.')}
             onSaveActivity={(activity, id) => runAction(
               () => id ? api.put(`/api/activities/${id}`, activity) : api.post('/api/activities', activity),
@@ -893,6 +894,7 @@ function TodayPage(props: {
   onQuickLog: (template: ActivityTemplate, draft: QuickLogDraft) => void;
   onCustomLog: (draft: CustomLogDraft) => void;
   onDeleteLog: (activity: Activity) => void;
+  onRetire: RetireSeries;
   onComplete: (id: string) => void;
   onSkip: (id: string) => void;
   onSaveActivity: (activity: unknown, id?: string) => void;
@@ -956,7 +958,7 @@ function TodayPage(props: {
         <div><span>Completion</span><strong>{plannedToday.length ? Math.round(todayDone / plannedToday.length * 100) : 0}%</strong></div>
       </section>
 
-      <RecentExecutionPanel days={props.today?.recentDays ?? []} busy={props.busy} onComplete={props.onComplete} onSkip={props.onSkip} />
+      <RecentExecutionPanel days={props.today?.recentDays ?? []} busy={props.busy} onComplete={props.onComplete} onSkip={props.onSkip} onRetire={props.onRetire} />
 
       {expandedStatus && <section className="surface today-status-detail">
         <div className="collection-header flush-header">
@@ -1033,12 +1035,15 @@ function TodayPage(props: {
 
 function RecentExecutionPanel(props: {
   days: TodayDashboard['recentDays'];
+  onRetire: RetireSeries;
   busy: boolean;
   onComplete: (id: string) => void;
   onSkip: (id: string) => void;
 }) {
+  const [selected, setSelected] = useState<Activity>();
   return (
     <section className="surface recent-execution">
+      {selected && createPortal(<RetireSeriesDrawer activity={selected} close={() => setSelected(undefined)} retire={props.onRetire} />, document.body)}
       <div className="collection-header flush-header">
         <SectionTitle kicker="Today + 2 days" title="Execution ledger" />
         <div className="execution-key" aria-label="Activity status legend">
@@ -1073,7 +1078,7 @@ function RecentExecutionPanel(props: {
                 <span className="skipped">{skipped} skipped</span>
               </div>
               <div className="execution-activity-list">
-                {visibleActivities.map((activity) => <RecentExecutionRow key={activity.id} activity={activity} isToday={day.isToday} busy={props.busy} onComplete={props.onComplete} onSkip={props.onSkip} />)}
+                {visibleActivities.map((activity) => <RecentExecutionRow key={activity.id} activity={activity} isToday={day.isToday} busy={props.busy} onComplete={props.onComplete} onSkip={props.onSkip} onRetire={setSelected} />)}
                 {visibleActivities.length === 0 && <div className="execution-empty"><strong>Nothing expected</strong><span>No routines or manual activities were scheduled.</span></div>}
               </div>
             </article>
@@ -1085,7 +1090,44 @@ function RecentExecutionPanel(props: {
   );
 }
 
-function RecentExecutionRow(props: { activity: Activity; isToday: boolean; busy: boolean; onComplete: (id: string) => void; onSkip: (id: string) => void }) {
+type SeriesScope = { title: string; lifeAreaId: string; plans: number; templates: number; rules: number };
+type RetireSeries = (id: string, body: { scope: SeriesScope; confirmationText: string; stopPermanently: boolean }) => void;
+
+function RetireSeriesDrawer({ activity, close, retire }: { activity: Activity; close: () => void; retire: RetireSeries }) {
+  const [scope, setScope] = useState<SeriesScope>();
+  const [error, setError] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const [text, setText] = useState('');
+  useEffect(() => {
+    api.get<SeriesScope>(`/api/activities/${activity.id}/retire`).then(result => {
+      if (result.title !== activity.title || result.lifeAreaId !== activity.lifeAreaId) {
+        setError('This activity changed. Refresh before continuing.');
+      } else setScope(result);
+    }).catch(() => setError('Could not verify this series. Refresh and try again.'));
+  }, [activity]);
+
+  return <EditorDrawer open label="Remove series" onClose={close}>
+    <div className="retire-series">
+      <p className="eyebrow">Remove permanently · {activity.lifeAreaName}</p>
+      <h3>{activity.title}</h3>
+      {!scope && <p role="status">{error || 'Checking scheduled activities…'}</p>}
+      {scope && <>
+        <strong>{scope.plans} open plans · {scope.templates} templates · {scope.rules} repeat rules</strong>
+        <p>Remove every matching entry from the ledger and stop scheduling this exact title in {activity.lifeAreaName}. This includes manual plans and entries detached from deleted templates.</p>
+        <p>Completed and skipped entries stay in history. Goals, points and measurements stay unchanged. Future plans here will need a different name.</p>
+        <label className="retire-check"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />I understand this cannot be undone.</label>
+        <label>Type REMOVE to confirm<input autoComplete="off" value={text} onChange={e => setText(e.target.value)} /></label>
+        <button className="danger-button" disabled={!confirmed || text !== 'REMOVE'} onClick={() => {
+          close();
+          retire(activity.id, { scope, confirmationText: text, stopPermanently: confirmed });
+        }}>Permanently remove series</button>
+      </>}
+      <button className="secondary-button" onClick={close}>Cancel</button>
+    </div>
+  </EditorDrawer>;
+}
+
+function RecentExecutionRow(props: { activity: Activity; isToday: boolean; busy: boolean; onComplete: (id: string) => void; onSkip: (id: string) => void; onRetire: (activity: Activity) => void }) {
   const isOpen = props.activity.status === 'Planned' || props.activity.status === 'Moved';
   const isDone = props.activity.status === 'Completed';
   const isSkipped = props.activity.status === 'Skipped' || props.activity.status === 'Cancelled';
@@ -1102,6 +1144,7 @@ function RecentExecutionRow(props: { activity: Activity; isToday: boolean; busy:
       <div className="execution-activity-actions">
         {(isOpen || isSkipped) && <button disabled={props.busy || !canCompleteActivity(props.activity)} onClick={() => props.onComplete(props.activity.id)}>{props.isToday && isOpen ? 'Done' : 'Mark done'}</button>}
         {(isOpen || isDone) && <button className="secondary-button" disabled={props.busy} onClick={() => props.onSkip(props.activity.id)}>{isDone ? 'Mark skipped' : 'Skip'}</button>}
+        <button className="secondary-button" aria-label={`Remove series: ${props.activity.title}`} disabled={props.busy} onClick={() => props.onRetire(props.activity)}>Remove series…</button>
       </div>
     </div>
   );

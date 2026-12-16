@@ -111,6 +111,7 @@ MapMilestones(app);
 MapActivityTemplates(app);
 MapRecurrenceRules(app);
 MapActivities(app);
+app.MapSeries();
 MapMetrics(app);
 app.MapCountdownEndpoints();
 MapPhysique(app);
@@ -445,7 +446,7 @@ static void MapActivityTemplates(WebApplication app)
 
     group.MapGet("/", async (AxisDbContext db, CancellationToken ct) =>
     {
-        var templates = await db.ActivityTemplates.Include(template => template.LifeArea)
+        var templates = await db.AvailableTemplates.Include(template => template.LifeArea)
             .OrderByDescending(template => template.IsActive)
             .ThenBy(template => template.Title)
             .Select(template => new
@@ -472,6 +473,9 @@ static void MapActivityTemplates(WebApplication app)
 
     group.MapPost("/", async (ActivityTemplateRequest request, AxisDbContext db, CancellationToken ct) =>
     {
+        if (await db.RetiredSeries.AnyAsync(s => s.LifeAreaId == request.LifeAreaId && s.Title == request.Title.Trim(), ct))
+            return Results.Conflict("This series was permanently removed. Choose a different title.");
+
         if (request.GoalId is not null && !await db.Goals.AnyAsync(goal => goal.Id == request.GoalId && goal.LifeAreaId == request.LifeAreaId, ct))
         {
             return Results.BadRequest("Linked goal must exist in the selected life area.");
@@ -486,6 +490,9 @@ static void MapActivityTemplates(WebApplication app)
 
     group.MapPut("/{id:guid}", async (Guid id, ActivityTemplateRequest request, AxisDbContext db, CancellationToken ct) =>
     {
+        if (await db.RetiredSeries.AnyAsync(s => s.LifeAreaId == request.LifeAreaId && s.Title == request.Title.Trim(), ct))
+            return Results.Conflict("This series was permanently removed. Choose a different title.");
+
         var template = await db.ActivityTemplates.FindAsync([id], ct);
         if (template is null)
         {
@@ -555,7 +562,7 @@ static void MapRecurrenceRules(WebApplication app)
 
     group.MapPost("/", async (RecurrenceRuleRequest request, AxisDbContext db, CancellationToken ct) =>
     {
-        if (!await db.ActivityTemplates.AnyAsync(template => template.Id == request.TemplateId, ct))
+        if (!await db.AvailableTemplates.AnyAsync(template => template.Id == request.TemplateId, ct))
         {
             return Results.BadRequest("Template does not exist.");
         }
@@ -574,6 +581,9 @@ static void MapRecurrenceRules(WebApplication app)
         {
             return Results.NotFound();
         }
+
+        if (!await db.AvailableTemplates.AnyAsync(t => t.Id == request.TemplateId, ct))
+            return Results.BadRequest("Template unavailable.");
 
         Apply(rule, request);
         await db.SaveChangesAsync(ct);
@@ -599,7 +609,7 @@ static void MapRecurrenceRules(WebApplication app)
             .Include(item => item.Template)
             .FirstOrDefaultAsync(item => item.Id == id, ct);
 
-        if (rule?.Template is null)
+        if (rule?.Template is null || !await db.AvailableTemplates.AnyAsync(t => t.Id == rule.TemplateId, ct))
         {
             return Results.NotFound();
         }
@@ -679,7 +689,7 @@ static void MapActivities(WebApplication app)
 
     group.MapGet("/", async (DateTimeOffset? from, DateTimeOffset? to, ActivityStatus? status, AxisDbContext db, CancellationToken ct) =>
     {
-        var query = db.Activities.Include(activity => activity.LifeArea).Include(activity => activity.Goal).AsQueryable();
+        var query = db.VisibleActivities.Include(activity => activity.LifeArea).Include(activity => activity.Goal).AsQueryable();
 
         if (status is not null)
         {
@@ -696,6 +706,9 @@ static void MapActivities(WebApplication app)
 
     group.MapPost("/", async (ActivityRequest request, AxisDbContext db, CancellationToken ct) =>
     {
+        if (request.Status is ActivityStatus.Planned or ActivityStatus.Moved && await db.RetiredSeries.AnyAsync(s => s.LifeAreaId == request.LifeAreaId && s.Title == request.Title.Trim(), ct))
+            return Results.Conflict("This series was permanently removed. Choose a different title.");
+
         if (request.Status == ActivityStatus.Completed && !IsWithinDailyLogWindow(request.Title, request.ActualEndAt ?? request.PlannedStartAt))
         {
             return Results.BadRequest("Daily nutrition, steps, and water can only be logged for today or the previous two days.");
@@ -724,6 +737,9 @@ static void MapActivities(WebApplication app)
 
     group.MapPut("/{id:guid}", async (Guid id, ActivityRequest request, AxisDbContext db, CancellationToken ct) =>
     {
+        if (request.Status is ActivityStatus.Planned or ActivityStatus.Moved && await db.RetiredSeries.AnyAsync(s => s.LifeAreaId == request.LifeAreaId && s.Title == request.Title.Trim(), ct))
+            return Results.Conflict("This series was permanently removed. Choose a different title.");
+
         var activity = await LoadActivityForStatusChangeAsync(db, id, ct);
         if (activity is null)
         {
@@ -814,6 +830,9 @@ static void MapActivities(WebApplication app)
         {
             return Results.NotFound();
         }
+
+        if (await db.RetiredSeries.AnyAsync(s => s.LifeAreaId == activity.LifeAreaId && s.Title == activity.Title, ct))
+            return Results.Conflict("This series was permanently removed.");
 
         activity.PlannedStartAt = request.PlannedStartAt;
         activity.PlannedEndAt = request.PlannedEndAt;
@@ -1641,7 +1660,7 @@ static void MapReviews(WebApplication app)
         var from = new DateTimeOffset(start.ToDateTime(TimeOnly.MinValue), DateTimeOffset.Now.Offset);
         var to = new DateTimeOffset(end.ToDateTime(TimeOnly.MaxValue), DateTimeOffset.Now.Offset);
 
-        var activities = (await db.Activities.Include(activity => activity.LifeArea)
+        var activities = (await db.VisibleActivities.Include(activity => activity.LifeArea)
             .ToListAsync(ct))
             .Where(activity => IsInRange(ActivityDisplayDate(activity), from, to))
             .ToList();
@@ -1662,7 +1681,7 @@ static void MapReviews(WebApplication app)
         var from = new DateTimeOffset(start.ToDateTime(TimeOnly.MinValue), now.Offset);
         var to = new DateTimeOffset(end.ToDateTime(TimeOnly.MaxValue), now.Offset);
 
-        var activities = (await db.Activities.Include(activity => activity.LifeArea)
+        var activities = (await db.VisibleActivities.Include(activity => activity.LifeArea)
             .ToListAsync(ct))
             .Where(activity => IsInRange(ActivityDisplayDate(activity), from, to))
             .ToList();
@@ -1773,7 +1792,7 @@ static void MapDashboard(WebApplication app)
         var end = new DateTimeOffset(today.ToDateTime(TimeOnly.MaxValue), DateTimeOffset.Now.Offset);
         var recentStart = start.AddDays(-2);
 
-        var recentActivities = (await db.Activities.Include(activity => activity.LifeArea).Include(activity => activity.Goal)
+        var recentActivities = (await db.LedgerActivities.Include(activity => activity.LifeArea).Include(activity => activity.Goal)
             .ToListAsync(ct))
             .Where(activity => !IsDailyMetricActivity(activity.Title))
             .Where(activity => IsInRange(ActivityTodayDate(activity), recentStart, end))
@@ -1823,7 +1842,7 @@ static void MapDashboard(WebApplication app)
         var dayStart = new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue), now.Offset);
         var dayEnd = new DateTimeOffset(today.ToDateTime(TimeOnly.MaxValue), now.Offset);
         var recentThreshold = now.AddDays(-14);
-        var activities = await db.Activities.Include(activity => activity.LifeArea).Include(activity => activity.Goal).ToListAsync(ct);
+        var activities = await db.LedgerActivities.Include(activity => activity.LifeArea).Include(activity => activity.Goal).ToListAsync(ct);
         var goals = await db.Goals.Include(goal => goal.LifeArea).Where(goal => goal.Status == GoalStatus.Active).ToListAsync(ct);
         var areas = await db.LifeAreas.Where(area => area.IsActive).ToListAsync(ct);
         var suggestions = new List<object>();
@@ -1904,7 +1923,7 @@ static void MapDashboard(WebApplication app)
             .Where(area => area.IsActive)
             .OrderByDescending(area => area.PriorityWeight)
             .ToListAsync(ct);
-        var activities = (await db.Activities.Include(activity => activity.LifeArea).ToListAsync(ct))
+        var activities = (await db.VisibleActivities.Include(activity => activity.LifeArea).ToListAsync(ct))
             .Where(activity => ActivityDisplayDate(activity) >= since || ActivityCompletionDate(activity) >= since)
             .ToList();
 
@@ -2106,7 +2125,7 @@ static void MapHistory(WebApplication app)
         var selected = date ?? DateOnly.FromDateTime(DateTime.Now);
         var start = selected.ToDateTime(TimeOnly.MinValue);
         var end = selected.ToDateTime(TimeOnly.MaxValue);
-        var activities = (await db.Activities.AsNoTracking().Include(x => x.LifeArea).ToListAsync(ct)).Where(x => ActivityDisplayDate(x).LocalDateTime >= start && ActivityDisplayDate(x).LocalDateTime <= end);
+        var activities = (await db.VisibleActivities.AsNoTracking().Include(x => x.LifeArea).ToListAsync(ct)).Where(x => ActivityDisplayDate(x).LocalDateTime >= start && ActivityDisplayDate(x).LocalDateTime <= end);
         var metrics = (await db.MetricEntries.AsNoTracking().Include(x => x.Metric).ToListAsync(ct)).Where(x => x.RecordedAt.LocalDateTime >= start && x.RecordedAt.LocalDateTime <= end);
         var physique = (await db.PhysiqueEntries.AsNoTracking().ToListAsync(ct)).Where(x => x.RecordedAt.LocalDateTime >= start && x.RecordedAt.LocalDateTime <= end);
         var moods = (await db.MoodEntries.AsNoTracking().ToListAsync(ct)).Where(x => x.RecordedAt.LocalDateTime >= start && x.RecordedAt.LocalDateTime <= end);

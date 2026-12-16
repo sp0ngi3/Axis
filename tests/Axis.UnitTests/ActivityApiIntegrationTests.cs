@@ -17,6 +17,48 @@ namespace Axis.UnitTests;
 public sealed class ActivityApiIntegrationTests
 {
     [Fact]
+    public async Task Retiring_detached_SPF_stops_seeded_generation_but_keeps_history_and_other_areas()
+    {
+        await using var factory = new AxisApiFactory(seedData: true);
+        using var client = factory.CreateClient();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AxisDbContext>();
+        var template = await db.ActivityTemplates.SingleAsync(t => t.Title == "SPF 30+");
+        var plan = (await db.Activities.AsNoTracking().Where(a => a.TemplateId == template.Id).ToListAsync())
+            .MaxBy(a => a.PlannedStartAt)!;
+        var done = new Domain.Activity { Title = plan.Title, LifeAreaId = plan.LifeAreaId,
+            ActualEndAt = DateTimeOffset.Now, Status = Domain.ActivityStatus.Completed };
+        var other = new Domain.Activity { Title = plan.Title, LifeArea = new Domain.LifeArea { Name = "Other" },
+            PlannedStartAt = DateTimeOffset.Now };
+        db.Activities.AddRange(done, other);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        (await client.DeleteAsync($"/api/activity-templates/{template.Id}")).EnsureSuccessStatusCode();
+        Assert.Null((await db.Activities.AsNoTracking().SingleAsync(a => a.Id == plan.Id)).TemplateId);
+        await factory.Services.InitializeAxisDatabaseAsync(seedData: true);
+        var path = $"/api/activities/{plan.Id}/retire";
+        var preview = await client.GetFromJsonAsync<JsonElement>(path);
+        Assert.True(preview.GetProperty("plans").GetInt32() > 0);
+        Assert.Equal(1, preview.GetProperty("rules").GetInt32());
+        var request = new { scope = preview, confirmationText = "REMOVE", stopPermanently = true };
+        await AssertStatusAsync(await client.PostAsJsonAsync(path, request with { confirmationText = "" }), HttpStatusCode.BadRequest);
+        Assert.Empty(await db.RetiredSeries.ToListAsync());
+        (await client.PostAsJsonAsync(path, request)).EnsureSuccessStatusCode();
+        var before = await db.Activities.CountAsync(a => a.Title == plan.Title);
+        await factory.Services.InitializeAxisDatabaseAsync(seedData: true);
+        await factory.Services.RefreshRollingRecurringActivitiesAsync(90);
+        Assert.Equal(before, await db.Activities.CountAsync(a => a.Title == plan.Title));
+        Assert.False(await db.RecurrenceRules.AnyAsync(r => r.Template!.Title == plan.Title));
+        Assert.False(await db.AvailableTemplates.AnyAsync(t => t.Title == plan.Title));
+        var today = await client.GetStringAsync("/api/dashboard/today");
+        Assert.DoesNotContain(done.Id.ToString(), today);
+        Assert.Contains(other.Id.ToString(), today);
+        var history = await client.GetStringAsync("/api/activities");
+        Assert.Contains(done.Id.ToString(), history);
+        Assert.DoesNotContain(plan.Id.ToString(), history);
+    }
+
+    [Fact]
     public async Task Routines_upgrade_legacy_backup_and_award_once_per_day_across_restore()
     {
         await using var factory = new AxisApiFactory(seedData: false);
@@ -39,8 +81,9 @@ public sealed class ActivityApiIntegrationTests
         }
 
         // Simulate the schema before routines in the factory's disposable SQLite database.
-        await db.Database.ExecuteSqlRawAsync("DROP TABLE RoutineDays; DROP TABLE Routines;");
+        await db.Database.ExecuteSqlRawAsync("DROP TABLE RoutineDays; DROP TABLE Routines; DROP TABLE RetiredSeries;");
         await RoundTrip();
+        Assert.Empty(await db.RetiredSeries.ToListAsync());
         var response = await client.PostAsJsonAsync("/api/routines", new
         {
             title = "Skin care", steps = new[] { "Wash", "Moisturize" }, goalId = goal.Id, points = 3

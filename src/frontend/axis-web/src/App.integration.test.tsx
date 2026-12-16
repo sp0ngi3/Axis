@@ -250,6 +250,8 @@ function installFetchMock() {
     }
 
     switch (url.pathname) {
+      case '/api/activities/activity-1/retire':
+        return jsonResponse({ lifeAreaId: area.id, title: activity.title, templates: 1, plans: 56, rules: 1 });
       case '/api/routines':
         return jsonResponse({
           routines: [{ id: 'care', title: 'Skin care', archived: false, steps: Array.from({ length: 10 }, (_, i) => 'Step ' + i) }],
@@ -551,6 +553,23 @@ describe('Axis app integration workflows', () => {
     expect(screen.getByText('Yesterday')).toBeInTheDocument();
     expect(screen.getByText('2 days ago')).toBeInTheDocument();
     expect(document.querySelector('.execution-activity-list')).not.toHaveTextContent('Steps');
+  });
+
+  it('requires both confirmations before removing a ledger series', async () => {
+    render(<App />);
+    const open = await screen.findByRole('button', { name: 'Remove series: Deep work' });
+    fireEvent.click(open);
+    const remove = await screen.findByRole('button', { name: 'Permanently remove series' });
+    expect(remove).toBeDisabled();
+    fireEvent.click(screen.getByLabelText(/I understand this cannot be undone/));
+    expect(remove).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Type REMOVE to confirm'), { target: { value: 'REMOVE' } });
+    expect(remove).toBeEnabled();
+    const requests = () => calls.filter(c => c.method === 'POST' && c.path.endsWith('/retire'));
+    expect(requests()).toHaveLength(0);
+    fireEvent.click(remove);
+    await waitFor(() => expect(requests()).toHaveLength(1));
+    expect(JSON.parse(requests()[0].body!)).toMatchObject({ confirmationText: 'REMOVE', stopPermanently: true, scope: { plans: 56 } });
   });
 
   it('shows daily routine progress and sends the selected steps', async () => {

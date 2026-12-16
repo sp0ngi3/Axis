@@ -15,6 +15,18 @@ public sealed class AxisDbContext(DbContextOptions<AxisDbContext> options) : DbC
 
     public DbSet<Activity> Activities => Set<Activity>();
 
+    public DbSet<RetiredSeries> RetiredSeries => Set<RetiredSeries>();
+
+    public IQueryable<Activity> LedgerActivities => Activities.Where(a =>
+        !RetiredSeries.Any(s => s.LifeAreaId == a.LifeAreaId && s.Title == a.Title));
+
+    public IQueryable<Activity> VisibleActivities => Activities.Where(a =>
+        (a.Status != ActivityStatus.Planned && a.Status != ActivityStatus.Moved) ||
+        !RetiredSeries.Any(s => s.LifeAreaId == a.LifeAreaId && s.Title == a.Title));
+
+    public IQueryable<ActivityTemplate> AvailableTemplates => ActivityTemplates.Where(t =>
+        !RetiredSeries.Any(s => s.LifeAreaId == t.LifeAreaId && s.Title == t.Title));
+
     public DbSet<Metric> Metrics => Set<Metric>();
 
     public DbSet<MetricEntry> MetricEntries => Set<MetricEntry>();
@@ -69,6 +81,7 @@ public sealed class AxisDbContext(DbContextOptions<AxisDbContext> options) : DbC
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<RetiredSeries>().HasKey(s => new { s.LifeAreaId, s.Title });
         ConfigureLifeAreas(modelBuilder);
         ConfigureGoals(modelBuilder);
         ConfigureMilestones(modelBuilder);

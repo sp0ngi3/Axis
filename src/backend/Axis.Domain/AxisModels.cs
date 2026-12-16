@@ -94,6 +94,13 @@ public sealed class Milestone : Entity
     public DateOnly? DueDate { get; set; }
 }
 
+// Detached plans no longer have a template ID, so the area and title identify the series.
+public sealed class RetiredSeries
+{
+    public Guid LifeAreaId { get; set; }
+    public string Title { get; set; } = "";
+}
+
 public sealed class ActivityTemplate : Entity
 {
     public Guid LifeAreaId { get; set; }

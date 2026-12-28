@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "title": "Launch a portfolio",
+  "description": "Publish two case studies and collect feedback from three readers.",
+  "color": "#7f6cff",
+  "layoutDirection": "Horizontal",
+  "isArchived": false,
+  "items": [
+    {
+      "key": "brief",
+      "title": "Define your audience",
+      "description": "Write a one-sentence pitch and choose two projects.",
+      "status": "Planned",
+      "goalId": null,
+      "targetDate": null,
+      "dependsOn": []
+    },
+    {
+      "key": "copy",
+      "title": "Write the case studies",
+      "description": "Show the problem, your decisions and the measured result.",
+      "status": "Planned",
+      "goalId": null,
+      "targetDate": null,
+      "dependsOn": [
+        "brief"
+      ]
+    },
+    {
+      "key": "design",
+      "title": "Design the layout",
+      "description": "Test a mobile and desktop layout with real content.",
+      "status": "Planned",
+      "goalId": null,
+      "targetDate": null,
+      "dependsOn": [
+        "brief"
+      ]
+    },
+    {
+      "key": "publish",
+      "title": "Publish and review",
+      "description": "Check links and accessibility, then invite three readers.",
+      "status": "Planned",
+      "goalId": null,
+      "targetDate": null,
+      "dependsOn": [
+        "copy",
+        "design"
+      ]
+    }
+  ]
+}

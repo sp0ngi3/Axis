@@ -1,4 +1,4 @@
-import { ChangeEvent, FormEvent, Fragment, type CSSProperties, type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { ChangeEvent, FormEvent, Fragment, lazy, Suspense, type CSSProperties, type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from './api';
 import {
@@ -65,7 +65,6 @@ import { RoutinesPage } from './pages/RoutinesPage';
 import { LifeLessonsPage } from './pages/LifeLessonsPage';
 import { FocusNotesPage } from './pages/FocusNotesPage';
 import { MoneyPage } from './pages/MoneyPage';
-import { RoadmapsPage } from './pages/RoadmapsPage';
 import { usePwaInstall } from './pwa';
 import { buildDashboardTracks, getDayStatus } from './signals';
 import type { DashboardTrack } from './signals';
@@ -144,6 +143,8 @@ type CustomLogDraft = {
   progressAmount: number;
 };
 type LogContext = { templateId?: string; goalId?: string; lifeAreaId?: string };
+
+const RoadmapsPage = lazy(() => import('./pages/RoadmapsPage').then(module => ({ default: module.RoadmapsPage })));
 
 export default function App() {
   const [page, setPage] = useState<Page>('today');
@@ -620,25 +621,28 @@ export default function App() {
           />
         )}
         {page === 'roadmaps' && (
-          <RoadmapsPage
-            roadmaps={roadmaps}
-            goals={goals}
-            busy={isBusy}
-            onSaveRoadmap={(body, id) => runAction(
-              () => id ? api.put(`/api/roadmaps/${id}`, body) : api.post('/api/roadmaps', body),
-              id ? 'Roadmap updated.' : 'Roadmap created.'
-            )}
-            onDeleteRoadmap={(id) => runAction(() => api.delete(`/api/roadmaps/${id}`), 'Roadmap deleted.')}
-            onSaveItem={(roadmapId, body, id) => runAction(
-              () => id ? api.put(`/api/roadmap-items/${id}`, body) : api.post(`/api/roadmaps/${roadmapId}/items`, body),
-              id ? 'Roadmap step updated.' : 'Roadmap step added.'
-            )}
-            onMoveItem={(id, direction) => runAction(
-              () => api.post(`/api/roadmap-items/${id}/move`, { direction }),
-              'Roadmap order updated.'
-            )}
-            onDeleteItem={(id) => runAction(() => api.delete(`/api/roadmap-items/${id}`), 'Roadmap step deleted.')}
-          />
+          <Suspense fallback={<p>Loading roadmaps…</p>}>
+            <RoadmapsPage
+              onJsonSaved={saved => setRoadmaps(current => [saved, ...current.filter(map => map.id !== saved.id)])}
+              roadmaps={roadmaps}
+              goals={goals}
+              busy={isBusy}
+              onSaveRoadmap={(body, id) => runAction(
+                () => id ? api.put(`/api/roadmaps/${id}`, body) : api.post('/api/roadmaps', body),
+                id ? 'Roadmap updated.' : 'Roadmap created.'
+              )}
+              onDeleteRoadmap={(id) => runAction(() => api.delete(`/api/roadmaps/${id}`), 'Roadmap deleted.')}
+              onSaveItem={(roadmapId, body, id) => runAction(
+                () => id ? api.put(`/api/roadmap-items/${id}`, body) : api.post(`/api/roadmaps/${roadmapId}/items`, body),
+                id ? 'Roadmap step updated.' : 'Roadmap step added.'
+              )}
+              onMoveItem={(id, direction) => runAction(
+                () => api.post(`/api/roadmap-items/${id}/move`, { direction }),
+                'Roadmap order updated.'
+              )}
+              onDeleteItem={(id) => runAction(() => api.delete(`/api/roadmap-items/${id}`), 'Roadmap step deleted.')}
+            />
+          </Suspense>
         )}
         {page === 'areas' && (
           <AreasPage

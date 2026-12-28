@@ -1,0 +1,48 @@
+.roadmap-file-actions { display: grid; gap: 8px; position: relative; z-index: 2; }
+.map-json {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: clamp(14px, 4vw, 26px);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.map-json :is(h3,p) { margin: 0; }
+.map-json header, .map-tools, .map-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.map-json header { justify-content: space-between; }
+.map-json header > div { flex: 1; }
+.map-tabs { border-radius: 12px; background: var(--accent-soft); padding: 5px; gap: 4px; }
+.map-tabs button { flex: 1 1 auto; padding: 9px 6px; }
+.map-tabs button[aria-pressed=false] { background: transparent; color: var(--text); box-shadow: none; border-color: transparent; }
+.map-json :is(button,input) { min-height: 42px; }
+.map-json input[type=file] { max-width: 100%; }
+.map-json input[type=checkbox] { width: 20px; min-height: 20px; vertical-align: middle; }
+.map-json textarea {
+  width: 100%;
+  height: clamp(260px, 42dvh, 640px);
+  resize: vertical;
+  color: var(--text);
+  background: var(--bg-alt);
+  padding: 14px;
+  tab-size: 2;
+  font: 13px/1.6 ui-monospace, Consolas, monospace;
+  white-space: pre;
+  overflow: auto;
+}
+.map-json a { color: var(--text); padding: 8px; font-weight: 650; }
+.map-json summary { cursor: pointer; }
+.map-json [role=alert] { color: var(--danger); }
+.map-review, .map-queue { padding: 14px; background: var(--accent-soft); border: 1px solid var(--line); border-radius: 14px; }
+.map-review ol { max-height: 250px; overflow-y: auto; padding-left: 26px; }
+.map-review li { padding: 6px 0; }
+.map-review small, .map-queue small { display: block; color: var(--muted); }
+.map-queue { margin-block: 14px; }
+.map-queue .map-tools > strong { margin-right: auto; }
+.map-queue button[aria-pressed=true] { color: var(--primary-text); background: var(--primary); }
+.map-queue-list { display: grid; gap: 7px; max-height: 230px; overflow: auto; margin-top: 12px; }
+.map-queue-list button { display: grid; justify-items: start; text-align: left; gap: 3px; white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 540px) {
+  .map-queue .map-tools > strong { width: 100%; }
+  .map-queue .map-tools button { flex: 1; padding-inline: 5px; font-size: 12px; }
+  .map-json textarea { font-size: 16px; }
+}

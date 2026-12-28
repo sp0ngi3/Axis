@@ -3,6 +3,8 @@ import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App, { AppNotification, liveCountdownTiming, parseWorkoutExercises } from './App';
+import schema from './roadmaps/roadmap.schema.json';
+import roadmapTemplate from './roadmaps/roadmap.template.json';
 
 const area = {
   id: 'area-1',
@@ -197,6 +199,7 @@ const focusNote = {
 
 const roadmap = {
   id: 'roadmap-1',
+  revision: 'original',
   title: 'Axis release route',
   description: 'Move from implementation to a stable release.',
   color: '#7f6cff',
@@ -242,6 +245,12 @@ function installFetchMock() {
     calls.push({ method, path: `${url.pathname}${url.search}`, body: init?.body?.toString() });
 
     if (method !== 'GET') {
+      if (url.pathname === '/api/roadmaps/json') {
+        const { commit, document, roadmapId } = JSON.parse(String(init?.body));
+        if (roadmapId) return jsonResponse({ ...JSON.parse(document), added: 0, removed: [] });
+        return jsonResponse(commit ? { ...roadmap, id: 'imported', title: roadmapTemplate.title } :
+          { ...roadmapTemplate, added: roadmapTemplate.items.length, removed: [] });
+      }
       if (method === 'DELETE') {
         return Promise.resolve(new Response(null, { status: 204 }));
       }
@@ -385,6 +394,56 @@ describe('Axis app integration workflows', () => {
       expect(call?.body).toContain(`"milestoneId":"${goal.milestones[0].id}"`);
       expect(call?.body).toContain('[progress:4]');
     });
+  });
+
+  it('copies the complete schema and previews a template before creating a roadmap', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const previous = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      render(<App />);
+      await screen.findByRole('heading', { name: 'Today' });
+      await openPage(/roadmaps/i);
+      fireEvent.click(await screen.findByRole('button', { name: 'Import roadmap' }));
+      const drawer = within(screen.getByRole('complementary', { name: 'Roadmap JSON' }));
+      const click = (name: string) => fireEvent.click(drawer.getByRole('button', { name }));
+      click('JSON Schema');
+      expect(drawer.getByRole('textbox')).toHaveAttribute('readonly');
+      click('Copy schema');
+      expect(JSON.parse(writeText.mock.calls[0][0])).toEqual(schema);
+      click('Template');
+      click('Use template');
+      expect(JSON.parse((drawer.getByRole('textbox') as HTMLTextAreaElement).value)).toEqual(roadmapTemplate);
+      click('Validate & preview');
+      await drawer.findByText('4 nodes · 4 new · 0 removed');
+      click('Create roadmap');
+      await screen.findByRole('heading', { name: roadmapTemplate.title });
+      const posts = calls.filter(c => c.path === '/api/roadmaps/json').map(c => JSON.parse(c.body!));
+      expect(posts.map(p => p.commit)).toEqual([false, true]);
+      expect(posts[1].roadmapId).toBeUndefined();
+    } finally {
+      if (previous) Object.defineProperty(navigator, 'clipboard', previous);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
+  it('exports goal links and previews changed node fields without committing', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Today' });
+    await openPage(/roadmaps/i);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit / export JSON' }));
+    const drawer = within(screen.getByRole('complementary', { name: 'Roadmap JSON' }));
+    const input = drawer.getByRole('textbox') as HTMLTextAreaElement;
+    const draft = JSON.parse(input.value);
+    expect(draft.items[0]).toMatchObject({ key: roadmap.items[0].id, goalId: goal.id, status: 'InProgress' });
+    draft.items[0].status = 'Completed';
+    fireEvent.change(input, { target: { value: JSON.stringify(draft) } });
+    fireEvent.click(drawer.getByRole('button', { name: 'Validate & preview' }));
+    expect(await drawer.findByText('Finish the quality pass · status')).toBeInTheDocument();
+    expect(JSON.parse(calls.find(c => c.path === '/api/roadmaps/json')!.body!))
+      .toMatchObject({ commit: false, roadmapId: roadmap.id, revision: roadmap.revision });
+    fireEvent.change(input, { target: { value: '{}' } });
+    expect(drawer.queryByRole('button', { name: 'Apply changes' })).toBeNull();
   });
 
   it('builds roadmaps from independent checkpoints and live goal milestones', async () => {

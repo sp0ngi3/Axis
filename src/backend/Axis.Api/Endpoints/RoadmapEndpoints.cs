@@ -5,13 +5,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Axis.Api.Endpoints;
 
-public static class RoadmapEndpoints
+public static partial class RoadmapEndpoints
 {
     public static IEndpointRouteBuilder MapRoadmapEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var roadmaps = endpoints.MapGroup("/api/roadmaps");
         roadmaps.MapGet("/", GetRoadmapsAsync);
         roadmaps.MapPost("/", CreateRoadmapAsync);
+        roadmaps.MapPost("/json", ProcessJsonAsync);
         roadmaps.MapPut("/{id:guid}", UpdateRoadmapAsync);
         roadmaps.MapDelete("/{id:guid}", DeleteRoadmapAsync);
         roadmaps.MapPost("/{roadmapId:guid}/items", CreateItemAsync);
@@ -300,6 +301,7 @@ public static class RoadmapEndpoints
         return new
         {
             roadmap.Id,
+            Revision = Revision(roadmap),
             roadmap.Title,
             roadmap.Description,
             roadmap.Color,

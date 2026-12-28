@@ -2,6 +2,8 @@ import { type CSSProperties, type KeyboardEvent, type WheelEvent, useEffect, use
 import { EditorDrawer, EmptyState, PaginationControls, TextArea, TextField } from '../components/common';
 import { formatShortDate, paginate } from '../lib/format';
 import { layoutRoadmap } from '../lib/roadmapLayout';
+import { RoadmapJson } from '../roadmaps/RoadmapJson';
+import { RoadmapQueue } from '../roadmaps/RoadmapQueue';
 import type { Goal, Roadmap, RoadmapItem, RoadmapItemStatus, RoadmapLayoutDirection } from '../types';
 
 const pageSize = 8;
@@ -26,6 +28,7 @@ type RoadmapItemBody = {
 };
 
 type Props = {
+  onJsonSaved: (saved: Roadmap) => void;
   roadmaps: Roadmap[];
   goals: Goal[];
   busy: boolean;
@@ -37,6 +40,7 @@ type Props = {
 };
 
 export function RoadmapsPage(props: Props) {
+  const [jsonTarget, setJsonTarget] = useState<Roadmap | 'new'>();
   const [query, setQuery] = useState('');
   const [visibility, setVisibility] = useState<'active' | 'archived' | 'all'>('active');
   const [page, setPage] = useState(1);
@@ -130,10 +134,22 @@ export function RoadmapsPage(props: Props) {
           <RoadmapStat label="Completed nodes" value={`${completedItems}/${totalItems}`} />
           <RoadmapStat label="Linked goals" value={linkedGoals} />
         </div>
-        <button onClick={() => { setEditingRoadmap(null); setCreatingRoadmap(true); }}>New roadmap</button>
+        <div className="roadmap-file-actions">
+          <button onClick={() => { setEditingRoadmap(null); setCreatingRoadmap(true); }}>New roadmap</button>
+          <button className="secondary-button" onClick={() => setJsonTarget('new')}>Import roadmap</button>
+        </div>
         <div className="roadmap-horizon" aria-hidden="true"><i /><i /><i /></div>
       </section>
 
+      {jsonTarget && <RoadmapJson roadmap={jsonTarget === 'new' ? undefined : jsonTarget} goals={props.goals}
+        close={() => setJsonTarget(undefined)} saved={saved => {
+          props.onJsonSaved(saved);
+          setQuery('');
+          setPage(1);
+          setVisibility(saved.isArchived ? 'archived' : 'active');
+          setSelectedId(saved.id);
+          setJsonTarget(undefined);
+        }} />}
       <section className="roadmap-library surface">
         <div className="section-heading roadmap-library-heading">
           <div><p className="eyebrow">Route library</p><h3>Your roadmaps</h3></div>
@@ -166,6 +182,7 @@ export function RoadmapsPage(props: Props) {
             <RoadmapProgress roadmap={selected} />
             <div className="roadmap-header-actions">
               <button className="secondary-button" onClick={() => setEditingRoadmap(selected)}>Edit roadmap</button>
+              <button className="secondary-button" onClick={() => setJsonTarget(selected)}>Edit / export JSON</button>
               <button onClick={() => addCheckpoint()}>Add node</button>
               <button className="danger-button" onClick={() => deleteRoadmap(selected)}>Delete</button>
             </div>
@@ -173,6 +190,7 @@ export function RoadmapsPage(props: Props) {
 
           {selected.items.length > 0 ? (
             <>
+              <RoadmapQueue key={selected.id} items={selected.items} select={setSelectedItemId} />
               <div className="roadmap-graph-toolbar">
                 <div className="roadmap-direction-toggle" aria-label="Roadmap direction">
                   <button className={(selected.layoutDirection ?? 'Vertical') === 'Vertical' ? 'active' : ''} onClick={() => setDirection('Vertical')}>↓ Down</button>

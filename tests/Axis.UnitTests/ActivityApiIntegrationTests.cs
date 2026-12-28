@@ -17,6 +17,69 @@ namespace Axis.UnitTests;
 public sealed class ActivityApiIntegrationTests
 {
     [Fact]
+    public async Task Downloadable_roadmap_template_imports_as_independent_branching_graphs()
+    {
+        await using var factory = new AxisApiFactory(seedData: false);
+        using var client = factory.CreateClient();
+        var document = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "roadmap.template.json"));
+        var ids = new HashSet<Guid>();
+        for (var copy = 0; copy < 2; copy++)
+        {
+            var response = await client.PostAsJsonAsync("/api/roadmaps/json", new { document, commit = true });
+            await AssertStatusAsync(response, HttpStatusCode.OK);
+            var map = await response.Content.ReadFromJsonAsync<JsonElement>();
+            var nodes = map.GetProperty("items").EnumerateArray().ToArray();
+            Assert.Equal(4, nodes.Length);
+            foreach (var node in nodes) Assert.True(ids.Add(node.GetProperty("id").GetGuid()));
+            var parents = nodes[3].GetProperty("dependencyIds").EnumerateArray().Select(i => i.GetGuid()).ToHashSet();
+            Assert.True(parents.SetEquals(nodes.Skip(1).Take(2).Select(n => n.GetProperty("id").GetGuid())));
+        }
+    }
+
+    [Fact]
+    public async Task Roadmap_json_previews_validates_and_updates_atomically()
+    {
+        await using var factory = new AxisApiFactory(seedData: false);
+        using var client = factory.CreateClient();
+        const string url = "/api/roadmaps/json";
+        const string template = """
+            {"version":1,"title":"Project","description":"","color":"#112233","layoutDirection":"Vertical","isArchived":false,
+             "items":[{"key":"a","title":"A","description":"","status":"Completed","goalId":null,"targetDate":null,"dependsOn":[]},
+                      {"key":"b","title":"B","description":"","status":"Planned","goalId":null,"targetDate":"2027-01-03","dependsOn":["a"]}]}
+            """;
+        async Task<JsonElement[]> Read() => (await client.GetFromJsonAsync<JsonElement[]>("/api/roadmaps"))!;
+        (await client.PostAsJsonAsync(url, new { document = template })).EnsureSuccessStatusCode();
+        foreach (var invalid in new[] {
+            template.Replace("[]", "[\"b\"]"),
+            template.Replace("[\"a\"]", "[\"unknown\"]"),
+            template.Replace("\"b\"", "\"a\""),
+            template.Replace("Planned", "Finished"),
+            template.Replace("\"version\":1", "\"version\":1,\"version\":1"),
+            template.Replace("\"goalId\":null", $"\"goalId\":\"{Guid.NewGuid()}\"")
+        })
+            await AssertStatusAsync(await client.PostAsJsonAsync(url, new { document = invalid, commit = true }), HttpStatusCode.BadRequest);
+        Assert.Empty(await Read());
+        await AssertStatusAsync(await client.PostAsJsonAsync(url, new { document = template, commit = true }), HttpStatusCode.OK);
+        var map = Assert.Single(await Read());
+        var items = map.GetProperty("items");
+        var a = items[0].GetProperty("id").GetString()!;
+        var b = items[1].GetProperty("id").GetString()!;
+        Assert.Equal(a, items[1].GetProperty("dependencyIds")[0].GetString());
+        var document = template.Replace("\"a\"", $"\"{a}\"").Replace("Project", "Updated");
+        var edit = new { document, roadmapId = map.GetProperty("id"), revision = map.GetProperty("revision"), commit = true };
+        await AssertStatusAsync(await client.PostAsJsonAsync(url, edit), HttpStatusCode.BadRequest);
+        Assert.Equal("Project", Assert.Single(await Read()).GetProperty("title").GetString());
+        var confirmed = new { edit.document, edit.roadmapId, edit.revision, edit.commit, confirmRemoved = new[] { b } };
+        await AssertStatusAsync(await client.PostAsJsonAsync(url, confirmed), HttpStatusCode.OK);
+        await AssertStatusAsync(await client.PostAsJsonAsync(url, confirmed), HttpStatusCode.Conflict);
+        var updated = Assert.Single(await Read());
+        Assert.Equal("Updated", updated.GetProperty("title").GetString());
+        Assert.Equal(a, updated.GetProperty("items")[0].GetProperty("id").GetString());
+        Assert.Equal(a, updated.GetProperty("items")[1].GetProperty("dependencyIds")[0].GetString());
+        Assert.Equal(1, updated.GetProperty("completedItems").GetInt32());
+    }
+
+    [Fact]
     public async Task Retiring_detached_SPF_stops_seeded_generation_but_keeps_history_and_other_areas()
     {
         await using var factory = new AxisApiFactory(seedData: true);

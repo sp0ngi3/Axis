@@ -357,6 +357,7 @@ export interface RoadmapItem {
 }
 
 export interface Roadmap {
+  revision: string;
   id: string;
   title: string;
   description: string;

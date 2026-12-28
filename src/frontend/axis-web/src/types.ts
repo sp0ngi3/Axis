@@ -214,7 +214,7 @@ export interface FocusNote {
 }
 
 export type JobApplicationStatus = 'Scouted' | 'Shortlisted' | 'Preparing' | 'Applied' | 'Interviewing' | 'Offer' | 'Accepted' | 'Rejected' | 'Withdrawn' | 'Archived';
-export type JobWorkMode = 'OnSite' | 'Hybrid' | 'Remote';
+export type JobWorkMode = 'OnSite' | 'Hybrid' | 'Remote' | 'Unknown';
 export type JobStageStatus = 'Planned' | 'Preparing' | 'Scheduled' | 'Completed' | 'Cancelled';
 export type VisaSponsorship = 'Unknown' | 'No' | 'Limited' | 'Yes';
 export type LocationVisaSponsorship = 'Inherit' | VisaSponsorship;

@@ -658,7 +658,8 @@ public enum JobWorkMode
 {
     OnSite,
     Hybrid,
-    Remote
+    Remote,
+    Unknown
 }
 
 public enum JobStageStatus

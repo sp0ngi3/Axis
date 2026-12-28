@@ -17,6 +17,52 @@ namespace Axis.UnitTests;
 public sealed class ActivityApiIntegrationTests
 {
     [Fact]
+    public async Task Job_batch_previews_creates_stages_and_never_overwrites_existing_applications()
+    {
+        await using var factory = new AxisApiFactory(seedData: false);
+        using var client = factory.CreateClient();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AxisDbContext>();
+        var company = new Domain.Company { Name = "Example Studio" };
+        db.Companies.Add(company);
+        await db.SaveChangesAsync();
+        const string url = "/api/job-applications/json";
+        var document = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "applications.template.json"));
+        var preview = await client.PostAsJsonAsync(url, new { document });
+        await AssertStatusAsync(preview, HttpStatusCode.OK);
+        var rows = await preview.Content.ReadFromJsonAsync<JsonElement[]>();
+        Assert.Equal(2, rows!.Length);
+        Assert.False(rows[0].GetProperty("duplicate").GetBoolean());
+        var batch = new { document, commit = true, selected = new[] { 0, 1 } };
+        foreach (var invalid in new[] {
+            document.Replace("Hybrid", "Office"),
+            document.Replace("Platform Engineer", ""),
+            document.Replace("https://example.org/careers/platform", "javascript:alert(1)"),
+            document.Replace("75000", "10"),
+            document.Replace("companyName", "employer")
+        })
+            await AssertStatusAsync(await client.PostAsJsonAsync(url, batch with { document = invalid }), HttpStatusCode.BadRequest);
+        Assert.Empty(await db.JobApplications.ToListAsync());
+        await AssertStatusAsync(await client.PostAsJsonAsync(url, batch), HttpStatusCode.OK);
+        await AssertStatusAsync(await client.PostAsJsonAsync(url, batch), HttpStatusCode.Conflict);
+        var existing = await db.JobApplications.AsNoTracking().Include(j => j.Stages).ThenInclude(s => s.Checklist)
+            .SingleAsync(j => j.CompanyId == company.Id);
+        Assert.NotEmpty(existing.Stages.SelectMany(s => s.Checklist));
+        Assert.Equal(60000m, existing.SalaryMin);
+        Assert.Equal(Domain.JobApplicationStatus.Scouted, existing.Status);
+        const string mixed = """
+            [{"companyName":"Other","positionTitle":"Changed","postingUrl":"https://example.com/jobs/backend"},
+             {"companyName":"New","positionTitle":"QA"},
+             {"companyName":"NEW","positionTitle":"qa"}]
+            """;
+        var result = await client.PostAsJsonAsync(url, new { document = mixed, commit = true, selected = new[] { 1 } });
+        await AssertStatusAsync(result, HttpStatusCode.OK);
+        Assert.Equal(3, await db.JobApplications.CountAsync());
+        Assert.Equal(Domain.JobWorkMode.Unknown, (await db.JobApplications.SingleAsync(j => j.CompanyName == "New")).WorkMode);
+        Assert.Equal("Backend Developer", (await db.JobApplications.SingleAsync(j => j.Id == existing.Id)).PositionTitle);
+    }
+
+    [Fact]
     public async Task Downloadable_roadmap_template_imports_as_independent_branching_graphs()
     {
         await using var factory = new AxisApiFactory(seedData: false);

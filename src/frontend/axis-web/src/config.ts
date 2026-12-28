@@ -87,7 +87,7 @@ export const milestoneStatuses: MilestoneStatus[] = ['Active', 'Completed', 'Pau
 export const metricTypes: MetricValueType[] = ['Number', 'Percentage', 'Duration', 'Currency', 'Rating', 'Boolean'];
 export const recurrenceFrequencies: RecurrenceFrequency[] = ['Daily', 'Weekly', 'Monthly'];
 export const jobStatuses: JobApplicationStatus[] = ['Scouted', 'Shortlisted', 'Preparing', 'Applied', 'Interviewing', 'Offer', 'Accepted', 'Rejected', 'Withdrawn', 'Archived'];
-export const jobWorkModes: JobWorkMode[] = ['OnSite', 'Hybrid', 'Remote'];
+export const jobWorkModes: JobWorkMode[] = ['OnSite', 'Hybrid', 'Remote', 'Unknown'];
 export const jobStageStatuses: JobStageStatus[] = ['Planned', 'Preparing', 'Scheduled', 'Completed', 'Cancelled'];
 
 export const weekDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];

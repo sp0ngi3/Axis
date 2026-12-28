@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App, { AppNotification, liveCountdownTiming, parseWorkoutExercises } from './App';
 import schema from './roadmaps/roadmap.schema.json';
 import roadmapTemplate from './roadmaps/roadmap.template.json';
+import jobTemplate from './components/jobs/applications.template.json';
 
 const area = {
   id: 'area-1',
@@ -245,6 +246,12 @@ function installFetchMock() {
     calls.push({ method, path: `${url.pathname}${url.search}`, body: init?.body?.toString() });
 
     if (method !== 'GET') {
+      if (url.pathname === '/api/job-applications/json') {
+        const { commit } = JSON.parse(String(init?.body));
+        return jsonResponse(commit
+          ? [{ ...jobTemplate[0], id: 'imported-job', status: 'Scouted', stages: [] }]
+          : jobTemplate.map((item, index) => ({ index, item, duplicate: index === 1 })));
+      }
       if (url.pathname === '/api/roadmaps/json') {
         const { commit, document, roadmapId } = JSON.parse(String(init?.body));
         if (roadmapId) return jsonResponse({ ...JSON.parse(document), added: 0, removed: [] });
@@ -472,6 +479,29 @@ describe('Axis app integration workflows', () => {
       && item.path === '/api/roadmap-items/roadmap-item-1'
       && item.body?.includes('Completed')
     ))).toBe(true));
+  });
+
+  it('provides a chat prompt and imports only fresh jobs after preview', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Today' });
+    await openPage(/career pipeline/i);
+    fireEvent.click(await screen.findByRole('button', { name: 'Import JSON' }));
+    const drawer = within(await screen.findByRole('complementary', { name: 'Applications JSON' }));
+    const click = (name: string) => fireEvent.click(drawer.getByRole('button', { name }));
+    click('Chat prompt');
+    expect((drawer.getByRole('textbox') as HTMLTextAreaElement).value).toContain('"positionTitle"');
+    expect(drawer.getByRole('button', { name: 'Copy prompt' })).toBeEnabled();
+    click('Template');
+    click('Use template');
+    click('Validate & preview');
+    await drawer.findByText('1 new · 1 skipped');
+    click('Import 1 application');
+    await screen.findByText('Example Studio');
+    expect(screen.queryByText('Example Labs')).toBeNull();
+    const posts = calls.filter(c => c.path === '/api/job-applications/json').map(c => JSON.parse(c.body!));
+    expect(posts.map(p => p.commit)).toEqual([false, true]);
+    expect(posts[1].selected).toEqual([0]);
+    expect(JSON.parse(posts[1].document)).toEqual(jobTemplate);
   });
 
   it('creates reusable company intelligence from the Career Pipeline', async () => {

@@ -1,0 +1,26 @@
+[
+  {
+    "companyName": "Example Studio",
+    "positionTitle": "Backend Developer",
+    "workMode": "Remote",
+    "employmentType": "Full-time",
+    "location": "Berlin",
+    "country": "Germany",
+    "salaryMin": 60000,
+    "salaryMax": 75000,
+    "currency": "EUR",
+    "postingUrl": "https://example.com/jobs/backend",
+    "source": "Company careers page",
+    "jobDescription": "Build and maintain APIs for a small engineering team.",
+    "roleRequirements": "C#, ASP.NET Core, SQL and integration testing.",
+    "preparationTopics": "Review database transactions and API versioning.",
+    "notes": "Gross annual salary."
+  },
+  {
+    "companyName": "Example Labs",
+    "positionTitle": "Platform Engineer",
+    "workMode": "Hybrid",
+    "location": "Hamburg",
+    "postingUrl": "https://example.org/careers/platform"
+  }
+]

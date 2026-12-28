@@ -1380,6 +1380,8 @@ static object ToCompanyLocationResponse(CompanyLocation item) => new
 static void MapJobApplications(WebApplication app)
 {
     var group = app.MapGroup("/api/job-applications");
+    group.MapPost("/json", async (JobImport.Request request, AxisDbContext db, CancellationToken ct) =>
+        await JobImport.ProcessAsync(request, db, CreateJobApplication, ToJobApplicationResponse, ct));
 
     group.MapGet("/", async (bool? includeArchived, AxisDbContext db, CancellationToken ct) =>
     {
@@ -1398,9 +1400,7 @@ static void MapJobApplications(WebApplication app)
             return Results.BadRequest("Company and position are required.");
         var selectionError = await ValidateCompanySelectionAsync(request, db, ct);
         if (selectionError is not null) return Results.BadRequest(selectionError);
-        var item = new JobApplication();
-        ApplyJobApplication(item, request);
-        AddDefaultJobStages(item);
+        var item = CreateJobApplication(request);
         db.JobApplications.Add(item);
         await db.SaveChangesAsync(ct);
         return Results.Created($"/api/job-applications/{item.Id}", ToJobApplicationResponse(item));
@@ -1501,6 +1501,14 @@ static async Task<string?> ValidateCompanySelectionAsync(JobApplicationRequest r
             item => item.Id == request.CompanyLocationId && item.CompanyId == request.CompanyId, ct))
         return "The selected location does not belong to the selected company.";
     return null;
+}
+
+static JobApplication CreateJobApplication(JobApplicationRequest request)
+{
+    var item = new JobApplication();
+    ApplyJobApplication(item, request);
+    AddDefaultJobStages(item);
+    return item;
 }
 
 static void ApplyJobApplication(JobApplication item, JobApplicationRequest request)

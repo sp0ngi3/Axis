@@ -145,6 +145,7 @@ type CustomLogDraft = {
 type LogContext = { templateId?: string; goalId?: string; lifeAreaId?: string };
 
 const RoadmapsPage = lazy(() => import('./pages/RoadmapsPage').then(module => ({ default: module.RoadmapsPage })));
+const JobImport = lazy(() => import('./components/jobs/JobImport').then(module => ({ default: module.JobImport })));
 
 export default function App() {
   const [page, setPage] = useState<Page>('today');
@@ -500,6 +501,7 @@ export default function App() {
         )}
         {page === 'jobs' && (
           <JobApplicationsPage
+            onImport={jobs => setJobApplications(current => [...jobs, ...current])}
             applications={jobApplications}
             companies={companies}
             busy={isBusy}
@@ -2328,6 +2330,7 @@ function TodayFocusNotes(props: { notes: FocusNote[]; onOpen: () => void }) {
 }
 
 function JobApplicationsPage(props: {
+  onImport: (jobs: JobApplication[]) => void;
   applications: JobApplication[];
   companies: Company[];
   busy: boolean;
@@ -2343,6 +2346,7 @@ function JobApplicationsPage(props: {
   onChecklistDelete: (id: string) => void;
 }) {
   const [view, setView] = useState<'applications' | 'companies'>('applications');
+  const [importing, setImporting] = useState(false);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('active');
   const [workMode, setWorkMode] = useState('');
@@ -2409,10 +2413,30 @@ function JobApplicationsPage(props: {
     </div>
 
     <section className="surface professional-chart job-pipeline-chart">
-      <div className="collection-header flush-header"><SectionTitle kicker="Recruitment flow" title="Application pipeline" /><button onClick={() => setCreating(true)}>Add opportunity</button></div>
+      <div className="collection-header flush-header">
+        <SectionTitle kicker="Recruitment flow" title="Application pipeline" />
+        <div className="row-actions">
+          <button className="secondary-button" disabled={props.busy} onClick={() => setImporting(true)}>Import JSON</button>
+          <button onClick={() => setCreating(true)}>Add opportunity</button>
+        </div>
+      </div>
       <ReadableChart data={pipelineData} series={[{ key: 'count', label: 'Applications', color: '#32d6e9' }]} mode="bars" min={0} max={pipelineMax} formatValue={(value) => `${Math.round(value)}`} ariaLabel="Applications grouped by recruitment status" />
     </section>
 
+    {importing && <Suspense fallback={<p>Loading importer…</p>}>
+      <JobImport close={() => setImporting(false)} saved={jobs => {
+        props.onImport(jobs);
+        setImporting(false);
+        setQuery('');
+        setStatus('all');
+        setWorkMode('');
+        setLocation('');
+        setMinimumSalary('');
+        setMinimumDesire('');
+        setSort('updated');
+        setPage(1);
+      }} />
+    </Suspense>}
     <section className="surface collection-shell job-ledger">
       <div className="collection-header"><SectionTitle kicker="Career ledger" title="Opportunities" /><span className="record-count">{filtered.length} matching</span></div>
       <div className="filter-bar job-filter-bar">

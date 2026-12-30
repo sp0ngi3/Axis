@@ -17,6 +17,47 @@ namespace Axis.UnitTests;
 public sealed class ActivityApiIntegrationTests
 {
     [Fact]
+    public async Task Company_batch_validates_sources_skips_duplicates_and_restores_offices()
+    {
+        await using var factory = new AxisApiFactory(seedData: false);
+        using var client = factory.CreateClient();
+        const string url = "/api/companies/json";
+        var document = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "companies.template.json"));
+        var batch = new { document, commit = true, selected = new[] { 0, 1 } };
+        var preview = await client.PostAsJsonAsync(url, batch with { commit = false });
+        await AssertStatusAsync(preview, HttpStatusCode.OK);
+        var rows = await preview.Content.ReadFromJsonAsync<JsonElement[]>();
+        Assert.Equal(2, rows!.Length);
+        foreach (var invalid in new[] {
+            document.Replace("https://example.org/about", ""),
+            document.Replace("https://example.org/about", "javascript:alert(1)"),
+            document.Replace("Boston office", " "),
+            document.Replace("myFitRating", "myRating")
+        })
+            await AssertStatusAsync(await client.PostAsJsonAsync(url, batch with { document = invalid }), HttpStatusCode.BadRequest);
+        Assert.Empty((await client.GetFromJsonAsync<JsonElement[]>("/api/companies"))!);
+        await AssertStatusAsync(await client.PostAsJsonAsync(url, batch), HttpStatusCode.OK);
+        await AssertStatusAsync(await client.PostAsJsonAsync(url, batch), HttpStatusCode.Conflict);
+        const string mixed = """
+            [{"name":"EXAMPLE STUDIO"},{"name":"Other","website":"https://www.example.com/jobs"},
+             {"name":"Independent"},{"name":" independent "}]
+            """;
+        await AssertStatusAsync(await client.PostAsJsonAsync(url, new { document = mixed, commit = true, selected = new[] { 2 } }), HttpStatusCode.OK);
+
+        using var form = new MultipartFormDataContent();
+        var zip = new ByteArrayContent(await client.GetByteArrayAsync("/api/backup/export"));
+        zip.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/zip");
+        form.Add(zip, "file", "companies.zip");
+        await AssertStatusAsync(await client.PostAsync("/api/backup/import", form), HttpStatusCode.OK);
+        var restored = (await client.GetFromJsonAsync<JsonElement[]>("/api/companies"))!;
+        Assert.Equal(3, restored.Length);
+        var studio = restored.Single(c => c.GetProperty("name").GetString() == "Example Studio");
+        Assert.Equal(6, studio.GetProperty("myFitRating").GetInt32());
+        Assert.Contains("https://example.com/about", studio.GetProperty("usaOpportunity").GetString());
+        Assert.Equal("Seattle", studio.GetProperty("locations")[0].GetProperty("city").GetString());
+    }
+
+    [Fact]
     public async Task Job_batch_previews_creates_stages_and_never_overwrites_existing_applications()
     {
         await using var factory = new AxisApiFactory(seedData: false);

@@ -6,6 +6,8 @@ import App, { AppNotification, liveCountdownTiming, parseWorkoutExercises } from
 import schema from './roadmaps/roadmap.schema.json';
 import roadmapTemplate from './roadmaps/roadmap.template.json';
 import jobTemplate from './components/jobs/applications.template.json';
+import companyTemplate from './components/jobs/companies.template.json';
+import { usaPriority } from './components/jobs/usaPriority';
 
 const area = {
   id: 'area-1',
@@ -246,6 +248,16 @@ function installFetchMock() {
     calls.push({ method, path: `${url.pathname}${url.search}`, body: init?.body?.toString() });
 
     if (method !== 'GET') {
+      if (url.pathname === '/api/companies/json') {
+        const { commit } = JSON.parse(String(init?.body));
+        const items = companyTemplate.map((company, index) => ({
+          tier: 'B', scoutingStatus: 'Researching', strategicValue: 'Medium', visaSponsorship: 'Unknown',
+          myFitRating: 5, ...company, id: String(index),
+          locations: company.locations.map(location => ({ ...location, id: location.city, isActive: true, visaSponsorship: 'Inherit' })),
+          usaOpportunity: company.usaOpportunity + '\nHQ source: ' + company.headquartersSource
+        }));
+        return jsonResponse(commit ? items : items.map((item, index) => ({ index, item, duplicate: false })));
+      }
       if (url.pathname === '/api/job-applications/json') {
         const { commit } = JSON.parse(String(init?.body));
         return jsonResponse(commit
@@ -502,6 +514,32 @@ describe('Axis app integration workflows', () => {
     expect(posts.map(p => p.commit)).toEqual([false, true]);
     expect(posts[1].selected).toEqual([0]);
     expect(JSON.parse(posts[1].document)).toEqual(jobTemplate);
+  });
+
+  it('requires web research in the company prompt and distinguishes US headquarters from branches', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Today' });
+    await openPage(/career pipeline/i);
+    fireEvent.click(screen.getByRole('tab', { name: /companies/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import JSON' }));
+    const drawer = within(await screen.findByRole('complementary', { name: 'Companies JSON' }));
+    const click = (name: string) => fireEvent.click(drawer.getByRole('button', { name }));
+    click('Chat prompt');
+    const prompt = (drawer.getByRole('textbox') as HTMLTextAreaElement).value;
+    expect(prompt).toContain('Przeszukaj internet');
+    expect(prompt).toContain('headquartersSource');
+    expect(prompt).toContain('nie generuj JSON');
+    expect(drawer.getByRole('button', { name: 'Copy prompt' })).toBeEnabled();
+    click('Template');
+    click('Use template');
+    click('Validate & preview');
+    await drawer.findByText('USA priority 8/10 · US headquarters (+2)');
+    expect(drawer.getByText('USA priority 6/10 · Active US office (+1)')).toBeInTheDocument();
+    click('Import 2 companies');
+    expect(await screen.findByText('USA priority 8/10 · US headquarters')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /HQ source/ })).toHaveAttribute('href', 'https://example.com/about');
+    expect(usaPriority({ myFitRating: 9, headquarters: 'Miami, U.S.A.', locations: [] }).score).toBe(10);
+    expect(usaPriority({ myFitRating: 6, locations: [{ country: 'US', isActive: false }] }).score).toBe(6);
   });
 
   it('creates reusable company intelligence from the Career Pipeline', async () => {

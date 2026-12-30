@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { hqSource, usaPriority } from './usaPriority';
 import { defaultPageSize } from '../../config';
 import { paginate } from '../../lib/format';
 import type { Company, CompanyLocation, LocationVisaSponsorship, VisaSponsorship } from '../../types';
 import { EditorDrawer, EmptyState, NumberField, PaginationControls, SectionTitle, SelectField, TextArea, TextField } from '../common';
 
+const CompanyImport = lazy(() => import('./CompanyImport').then(module => ({ default: module.CompanyImport })));
+
 type CompanyDirectoryProps = {
+  onImport: (companies: Company[]) => void;
   companies: Company[];
   busy: boolean;
   onCompanySave: (body: unknown, id?: string) => void;
@@ -36,6 +40,8 @@ const strategicValueOptions = [
 ];
 
 export function CompanyDirectory(props: CompanyDirectoryProps) {
+  const [importing, setImporting] = useState(false);
+  const [rankUsa, setRankUsa] = useState(false);
   const [query, setQuery] = useState('');
   const [visaFilter, setVisaFilter] = useState('');
   const [offersFilter, setOffersFilter] = useState('');
@@ -52,17 +58,35 @@ export function CompanyDirectory(props: CompanyDirectoryProps) {
       && (!visaFilter || company.visaSponsorship === visaFilter || company.locations.some((location) => location.visaSponsorship === visaFilter))
       && (!offersFilter || (offersFilter === 'checked' ? company.jobOffersChecked : !company.jobOffersChecked))
       && (visibility === 'all' || (visibility === 'archived' ? company.isArchived : !company.isArchived));
-  }).sort((first, second) => first.name.localeCompare(second.name)), [props.companies, query, visaFilter, offersFilter, visibility]);
+  }).sort((first, second) => (rankUsa ? usaPriority(second).score - usaPriority(first).score : 0)
+    || first.name.localeCompare(second.name)), [props.companies, query, visaFilter, offersFilter, visibility, rankUsa]);
   const paged = paginate(filtered, page, defaultPageSize);
   const selected = props.companies.find((company) => company.id === selectedId) ?? null;
 
-  useEffect(() => setPage(1), [query, visaFilter, offersFilter, visibility]);
+  useEffect(() => setPage(1), [query, visaFilter, offersFilter, visibility, rankUsa]);
 
   return <section className="stack company-directory">
+    {importing && <Suspense fallback={<p>Loading importer…</p>}>
+      <CompanyImport close={() => setImporting(false)} saved={companies => {
+        props.onImport(companies);
+        setImporting(false);
+        setVisibility('active');
+        setQuery('');
+        setVisaFilter('');
+        setOffersFilter('');
+        setPage(1);
+        setSelectedId(companies[0].id);
+      }} />
+    </Suspense>}
     <section className="surface collection-shell">
       <div className="collection-header">
         <SectionTitle kicker="Company intelligence" title="Companies and offices" />
-        <div className="button-row"><span className="record-count">{filtered.length} companies</span><button onClick={() => setCreating(true)}>Add company</button></div>
+        <div className="button-row">
+          <span className="record-count">{filtered.length} companies</span>
+          <button className="secondary-button" aria-pressed={rankUsa} onClick={() => setRankUsa(!rankUsa)}>{rankUsa ? 'Sort A–Z' : 'Sort by USA priority'}</button>
+          <button className="secondary-button" disabled={props.busy} onClick={() => setImporting(true)}>Import JSON</button>
+          <button onClick={() => setCreating(true)}>Add company</button>
+        </div>
       </div>
       <div className="filter-bar company-filter-bar">
         <input aria-label="Search companies" placeholder="Search company, technology, office or country..." value={query} onChange={(event) => setQuery(event.target.value)} />
@@ -73,10 +97,12 @@ export function CompanyDirectory(props: CompanyDirectoryProps) {
       <div className="company-card-grid">
         {paged.items.map((company) => {
           const checkState = companyOfferCheckState(company);
+          const priority = usaPriority(company);
           return <article className={['company-card', checkState, selectedId === company.id ? 'selected' : ''].filter(Boolean).join(' ')} key={company.id}>
           <button className="company-card-main" onClick={() => setSelectedId(company.id)}>
             <span className="company-card-heading"><b className={`company-tier tier-${company.tier.toLowerCase()}`}>{company.tier}</b><span className="company-card-kicker">{company.industry || 'Industry not set'}</span></span>
             <strong>{company.name}</strong>
+            <span className="company-card-kicker">USA priority {priority.score}/10 · {priority.reason}</span>
             <div className="company-scouting-summary"><span><small>Target</small><b>{company.targetRole || 'Not set'}</b></span><span><small>My fit</small><b>{company.myFitRating}/10</b></span><span><small>Status</small><b>{humanize(company.scoutingStatus)}</b></span></div>
             <div className="company-location-preview">{company.locations.slice(0, 3).map((location) => <span key={location.id}>{location.city || location.name}{location.country ? ` · ${location.country}` : ''}</span>)}{company.locations.length > 3 && <span>+{company.locations.length - 3} more</span>}{!company.locations.length && <span className="missing">No locations — add offices</span>}</div>
             {company.mainGap && <small className="company-main-gap">Main gap: {company.mainGap}</small>}
@@ -99,6 +125,7 @@ export function CompanyDirectory(props: CompanyDirectoryProps) {
 }
 
 function CompanyWorkspace(props: { company: Company; busy: boolean; onClose: () => void; onEdit: () => void; onLocationSave: CompanyDirectoryProps['onLocationSave']; onLocationDelete: (id: string) => void }) {
+  const priority = usaPriority(props.company);
   const [creatingLocation, setCreatingLocation] = useState(false);
   const [editingLocation, setEditingLocation] = useState<CompanyLocation | null>(null);
   const company = props.company;
@@ -110,11 +137,12 @@ function CompanyWorkspace(props: { company: Company; busy: boolean; onClose: () 
       <span><small>Tracked offices</small><strong>{company.locations.length}</strong></span>
       <span><small>Tier / target</small><strong>{company.tier} · {company.targetRole || 'Not set'}</strong></span>
       <span><small>My fit</small><strong>{company.myFitRating}/10</strong></span>
+      <span><small>USA priority · My fit +{priority.bonus} (max 10)</small><strong>{priority.score}/10 · {priority.reason}</strong></span>
       <span><small>Strategic value</small><strong>{humanize(company.strategicValue)}</strong></span>
       <span className={company.jobOffersChecked ? 'company-fact-checked' : ''}><small>Current job offers</small><strong>{offerCheckLabel(company)}</strong></span>
       <span><small>Status</small><strong>{company.isArchived ? 'Archived' : 'Active'}</strong></span>
     </div>
-    <div className="job-links">{externalLink(company.website, 'Website')}{externalLink(company.careersUrl, 'Careers')}</div>
+    <div className="job-links">{externalLink(company.website, 'Website')}{externalLink(company.careersUrl, 'Careers')}{externalLink(hqSource(company.usaOpportunity) ?? '', 'HQ source')}</div>
     {company.description && <section className="company-note"><small>Company brief</small><p>{company.description}</p></section>}
     {company.techStack && <section className="company-note"><small>Technology / domains</small><p>{company.techStack}</p></section>}
     {company.visaNotes && <section className="company-note"><small>Visa notes</small><p>{company.visaNotes}</p></section>}

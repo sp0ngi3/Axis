@@ -1204,6 +1204,8 @@ static void MapPhysique(WebApplication app)
 static void MapCompanies(WebApplication app)
 {
     var group = app.MapGroup("/api/companies");
+    group.MapPost("/json", (BatchImport.Request request, AxisDbContext db, CancellationToken ct) =>
+        CompanyImport.ProcessAsync(request, db, CreateCompany, ToCompanyResponse, ct));
 
     group.MapGet("/", async (bool? includeArchived, AxisDbContext db, CancellationToken ct) =>
     {
@@ -1222,14 +1224,7 @@ static void MapCompanies(WebApplication app)
         {
             return Results.BadRequest("Every company location needs a name.");
         }
-        var item = new Company();
-        ApplyCompany(item, request);
-        foreach (var locationRequest in request.Locations ?? [])
-        {
-            var location = new CompanyLocation { CompanyId = item.Id };
-            ApplyCompanyLocation(location, locationRequest);
-            item.Locations.Add(location);
-        }
+        var item = CreateCompany(request);
         db.Companies.Add(item);
         await db.SaveChangesAsync(ct);
         return Results.Created($"/api/companies/{item.Id}", ToCompanyResponse(item));
@@ -1289,6 +1284,19 @@ static void MapCompanies(WebApplication app)
         await db.SaveChangesAsync(ct);
         return Results.NoContent();
     });
+}
+
+static Company CreateCompany(CompanyRequest request)
+{
+    var item = new Company();
+    ApplyCompany(item, request);
+    foreach (var locationRequest in request.Locations ?? [])
+    {
+        var location = new CompanyLocation { CompanyId = item.Id };
+        ApplyCompanyLocation(location, locationRequest);
+        item.Locations.Add(location);
+    }
+    return item;
 }
 
 static void ApplyCompany(Company item, CompanyRequest request)
@@ -1380,8 +1388,8 @@ static object ToCompanyLocationResponse(CompanyLocation item) => new
 static void MapJobApplications(WebApplication app)
 {
     var group = app.MapGroup("/api/job-applications");
-    group.MapPost("/json", async (JobImport.Request request, AxisDbContext db, CancellationToken ct) =>
-        await JobImport.ProcessAsync(request, db, CreateJobApplication, ToJobApplicationResponse, ct));
+    group.MapPost("/json", (BatchImport.Request request, AxisDbContext db, CancellationToken ct) =>
+        JobImport.ProcessAsync(request, db, CreateJobApplication, ToJobApplicationResponse, ct));
 
     group.MapGet("/", async (bool? includeArchived, AxisDbContext db, CancellationToken ct) =>
     {

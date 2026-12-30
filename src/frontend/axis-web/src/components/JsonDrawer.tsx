@@ -11,6 +11,7 @@ type Props<T> = {
   template: string;
   templateHelp: string;
   prompt?: string;
+  promptHelp?: string;
   instructions: ReactNode;
   extra?: ReactNode;
   close: () => void;
@@ -89,7 +90,7 @@ export function JsonDrawer<T>(props: Props<T>) {
         }} /></label>
         {props.extra}
       </> : <p>{tab === 'Template' ? props.templateHelp :
-        tab === 'Chat prompt' ? 'Copy this prompt into your chat and append the job listing and its URL.' :
+        tab === 'Chat prompt' ? props.promptHelp :
         'JSON Schema · Draft 2020-12. Use this specification to generate a document, then paste the result into Editor.'}</p>}
       <div className="map-tools">
         <button className="secondary-button" disabled={busy || !content} onClick={copy}>Copy {name}</button>

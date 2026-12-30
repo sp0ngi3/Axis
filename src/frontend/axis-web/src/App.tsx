@@ -502,6 +502,7 @@ export default function App() {
         {page === 'jobs' && (
           <JobApplicationsPage
             onImport={jobs => setJobApplications(current => [...jobs, ...current])}
+            onCompanyImport={added => setCompanies(current => [...added, ...current])}
             applications={jobApplications}
             companies={companies}
             busy={isBusy}
@@ -2331,6 +2332,7 @@ function TodayFocusNotes(props: { notes: FocusNote[]; onOpen: () => void }) {
 
 function JobApplicationsPage(props: {
   onImport: (jobs: JobApplication[]) => void;
+  onCompanyImport: (companies: Company[]) => void;
   applications: JobApplication[];
   companies: Company[];
   busy: boolean;
@@ -2400,7 +2402,7 @@ function JobApplicationsPage(props: {
 
   if (view === 'companies') return <section className="stack jobs-page">
     <CareerViewSwitch view={view} onChange={setView} applications={props.applications.length} companies={props.companies.length} />
-    <CompanyDirectory companies={props.companies} busy={props.busy} onCompanySave={props.onCompanySave} onCompanyDelete={props.onCompanyDelete} onLocationSave={props.onLocationSave} onLocationDelete={props.onLocationDelete} />
+    <CompanyDirectory companies={props.companies} busy={props.busy} onImport={props.onCompanyImport} onCompanySave={props.onCompanySave} onCompanyDelete={props.onCompanyDelete} onLocationSave={props.onLocationSave} onLocationDelete={props.onLocationDelete} />
   </section>;
 
   return <section className="stack jobs-page">

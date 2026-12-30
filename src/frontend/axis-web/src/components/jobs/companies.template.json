@@ -1,0 +1,39 @@
+[
+  {
+    "name": "Example Studio",
+    "website": "https://example.com",
+    "careersUrl": "https://example.com/jobs",
+    "industry": "Software",
+    "headquarters": "Seattle, WA, USA",
+    "headquartersSource": "https://example.com/about",
+    "description": "Fictional example for testing.",
+    "targetRole": "Backend Engineer",
+    "techStack": "C#, SQL",
+    "myFitRating": 6,
+    "visaSponsorship": "Unknown",
+    "usaOpportunity": "Example only. US headquarters. No confirmed transfer or sponsorship policy.",
+    "locations": [
+      {
+        "name": "Seattle HQ",
+        "city": "Seattle",
+        "region": "WA",
+        "country": "USA",
+        "notes": "Example only. https://example.com/about"
+      }
+    ]
+  },
+  {
+    "name": "Example Europe",
+    "headquarters": "Berlin, Germany",
+    "headquartersSource": "https://example.org/about",
+    "usaOpportunity": "Example only. US office, global HQ in Germany.",
+    "locations": [
+      {
+        "name": "Boston office",
+        "city": "Boston",
+        "country": "USA",
+        "notes": "Example only. https://example.org/offices"
+      }
+    ]
+  }
+]

@@ -22,6 +22,7 @@ export function JobImport({ close, saved }: { close: () => void; saved: (jobs: J
   const path = '/api/job-applications/json';
   return <JsonDrawer<Row[]> label="Applications JSON" title="Import applications" filename="applications"
     close={close} schema={schema} template={template} prompt={prompt}
+    promptHelp="Copy this prompt into your chat and append the job listing and its URL."
     templateHelp="Two example offers. Only companyName and positionTitle are required. Keep the square brackets for one offer."
     instructions={<p>Copy the Chat prompt, append the listing URL and page text, then paste the JSON array here or open a file. New offers default to Scouted, with today's discovery date and Unknown work mode.</p>}
     validate={document => api.post(path, { document, commit: false })}

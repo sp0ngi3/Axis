@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Axis companies",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "name"
+    ],
+    "properties": {
+      "name": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "industry": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "companySize": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "description": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "techStack": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "visaNotes": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "notes": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "targetRole": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "mainGap": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "compensationNotes": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "usaOpportunity": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "website": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^https?://"
+      },
+      "careersUrl": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^https?://"
+      },
+      "headquarters": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Global headquarters, city and country. End with ', USA' for the United States. Omit if unknown."
+      },
+      "headquartersSource": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^https?://"
+      },
+      "visaSponsorship": {
+        "enum": [
+          null,
+          "Yes",
+          "No",
+          "Limited",
+          "Unknown"
+        ]
+      },
+      "relocationSupport": {
+        "type": "boolean"
+      },
+      "myFitRating": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10,
+        "default": 5
+      },
+      "tier": {
+        "enum": [
+          null,
+          "S",
+          "A",
+          "B",
+          "C",
+          "D"
+        ]
+      },
+      "scoutingStatus": {
+        "enum": [
+          null,
+          "Researching",
+          "Monitoring",
+          "OpenRoles",
+          "NoSuitableRoles",
+          "Priority"
+        ]
+      },
+      "strategicValue": {
+        "enum": [
+          null,
+          "Low",
+          "Medium",
+          "High",
+          "VeryHigh"
+        ]
+      },
+      "locations": {
+        "type": [
+          "array",
+          "null"
+        ],
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "city": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "region": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "country": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "address": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "notes": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "careersUrl": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^https?://"
+            },
+            "visaSponsorship": {
+              "enum": [
+                null,
+                "Yes",
+                "No",
+                "Limited",
+                "Unknown",
+                "Inherit"
+              ]
+            },
+            "isActive": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        }
+      }
+    },
+    "if": {
+      "required": [
+        "headquarters"
+      ],
+      "properties": {
+        "headquarters": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "then": {
+      "required": [
+        "headquartersSource"
+      ],
+      "properties": {
+        "headquartersSource": {
+          "type": "string",
+          "pattern": "^https?://"
+        }
+      }
+    }
+  }
+}
